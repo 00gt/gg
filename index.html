@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sunset Countdown Timer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 800px;
+            width: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            text-align: center;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+        }
+        
+        .location {
+            font-size: 1.2rem;
+            margin-bottom: 30px;
+            color: #fdbb2d;
+        }
+        
+        .current-time {
+            font-size: 1.1rem;
+            margin-bottom: 30px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px;
+            border-radius: 10px;
+            display: inline-block;
+        }
+        
+        .countdown {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin: 30px 0;
+        }
+        
+        .time-unit {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 20px;
+            border-radius: 10px;
+            min-width: 100px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .time-value {
+            font-size: 3rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+        }
+        
+        .time-label {
+            font-size: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #fdbb2d;
+        }
+        
+        .sun-times {
+            display: flex;
+            justify-content: space-around;
+            margin: 30px 0;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        
+        .sun-time {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px 25px;
+            border-radius: 10px;
+            min-width: 200px;
+        }
+        
+        .sun-time-label {
+            font-size: 1rem;
+            margin-bottom: 5px;
+            color: #fdbb2d;
+        }
+        
+        .sun-time-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+        
+        .progress-container {
+            margin: 30px 0;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            height: 20px;
+            overflow: hidden;
+        }
+        
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(to right, #1a2a6c, #b21f1f, #fdbb2d);
+            width: 0%;
+            transition: width 1s ease;
+        }
+        
+        .status-message {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 1.1rem;
+        }
+        
+        .loading {
+            background: rgba(255, 193, 7, 0.2);
+            color: #ffc107;
+        }
+        
+        .error {
+            background: rgba(220, 53, 69, 0.2);
+            color: #dc3545;
+        }
+        
+        .refresh-btn {
+            background: #fdbb2d;
+            color: #1a2a6c;
+            border: none;
+            padding: 12px 25px;
+            font-size: 1rem;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-top: 20px;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .refresh-btn:hover {
+            background: #ffcc44;
+            transform: translateY(-2px);
+            box-shadow: 0 7px 20px rgba(0, 0, 0, 0.3);
+        }
+        
+        .footer {
+            margin-top: 30px;
+            font-size: 0.9rem;
+            color: rgba(255, 255, 255, 0.7);
+        }
+        
+        @media (max-width: 600px) {
+            .countdown {
+                flex-wrap: wrap;
+            }
+            
+            .time-unit {
+                min-width: 80px;
+            }
+            
+            .time-value {
+                font-size: 2.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Sunset Countdown Timer</h1>
+        <div class="location" id="location">Detecting your location...</div>
+        <div class="current-time" id="current-time"></div>
+        
+        <div class="status-message loading" id="status-message">
+            Getting sunset data for your location...
+        </div>
+        
+        <div class="countdown" id="countdown" style="display: none;">
+            <div class="time-unit">
+                <div class="time-value" id="hours">00</div>
+                <div class="time-label">Hours</div>
+            </div>
+            <div class="time-unit">
+                <div class="time-value" id="minutes">00</div>
+                <div class="time-label">Minutes</div>
+            </div>
+            <div class="time-unit">
+                <div class="time-value" id="seconds">00</div>
+                <div class="time-label">Seconds</div>
+            </div>
+        </div>
+        
+        <div class="progress-container">
+            <div class="progress-bar" id="progress-bar"></div>
+        </div>
+        
+        <div class="sun-times" id="sun-times" style="display: none;">
+            <div class="sun-time">
+                <div class="sun-time-label">Sunrise</div>
+                <div class="sun-time-value" id="sunrise-time">--:-- --</div>
+            </div>
+            <div class="sun-time">
+                <div class="sun-time-label">Sunset</div>
+                <div class="sun-time-value" id="sunset-time">--:-- --</div>
+            </div>
+        </div>
+        
+        <button class="refresh-btn" id="refresh-btn">Refresh Data</button>
+        
+        <div class="footer">
+            Times are automatically adjusted to your local timezone
+        </div>
+    </div>
+
+    <script>
+        // Global variables to store sunset data
+        let sunsetTime = null;
+        let sunriseTime = null;
+        let locationName = "Unknown";
+        let countdownInterval = null;
+
+        // DOM elements
+        const locationEl = document.getElementById('location');
+        const currentTimeEl = document.getElementById('current-time');
+        const statusMessageEl = document.getElementById('status-message');
+        const countdownEl = document.getElementById('countdown');
+        const hoursEl = document.getElementById('hours');
+        const minutesEl = document.getElementById('minutes');
+        const secondsEl = document.getElementById('seconds');
+        const progressBarEl = document.getElementById('progress-bar');
+        const sunTimesEl = document.getElementById('sun-times');
+        const sunriseTimeEl = document.getElementById('sunrise-time');
+        const sunsetTimeEl = document.getElementById('sunset-time');
+        const refreshBtn = document.getElementById('refresh-btn');
+
+        // Update current time display
+        function updateCurrentTime() {
+            const now = new Date();
+            currentTimeEl.textContent = `Current Time: ${formatTime(now)}`;
+        }
+
+        // Format time to 12-hour format with AM/PM
+        function formatTime(date) {
+            let hours = date.getHours();
+            let minutes = date.getMinutes();
+            let seconds = date.getSeconds();
+            const ampm = hours >= 12 ? 'PM' : 'AM';
+            
+            hours = hours % 12;
+            hours = hours ? hours : 12; // 0 should be 12
+            minutes = minutes < 10 ? '0' + minutes : minutes;
+            seconds = seconds < 10 ? '0' + seconds : seconds;
+            
+            return `${hours}:${minutes}:${seconds} ${ampm}`;
+        }
+
+        // Format date for API
+        function formatDateForAPI(date) {
+            return date.toISOString().split('T')[0];
+        }
+
+        // Get location and sunset data
+        async function getSunsetData() {
+            try {
+                statusMessageEl.className = 'status-message loading';
+                statusMessageEl.textContent = 'Getting sunset data for your location...';
+                
+                // Get location based on IP
+                const locationResponse = await fetch('https://ipinfo.io/json');
+                const locationData = await locationResponse.json();
+                
+                const loc = locationData.loc.split(',');
+                const latitude = parseFloat(loc[0]);
+                const longitude = parseFloat(loc[1]);
+                locationName = locationData.city || 'Your Location';
+                
+                locationEl.textContent = `${locationName} (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`;
+                
+                // Get sunset/sunrise times
+                const today = formatDateForAPI(new Date());
+                const apiUrl = `https://api.sunrise-sunset.org/json?lat=${latitude}&lng=${longitude}&date=${today}&formatted=0`;
+                
+                const sunsetResponse = await fetch(apiUrl);
+                const sunsetData = await sunsetResponse.json();
+                
+                if (sunsetData.status === 'OK') {
+                    // Parse UTC times and convert to local time
+                    sunriseTime = new Date(sunsetData.results.sunrise);
+                    sunsetTime = new Date(sunsetData.results.sunset);
+                    
+                    // Display sunrise and sunset times
+                    sunriseTimeEl.textContent = formatTime(sunriseTime);
+                    sunsetTimeEl.textContent = formatTime(sunsetTime);
+                    
+                    sunTimesEl.style.display = 'flex';
+                    statusMessageEl.style.display = 'none';
+                    
+                    // Start the countdown
+                    startCountdown();
+                } else {
+                    throw new Error('Failed to get sunset data');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                statusMessageEl.className = 'status-message error';
+                statusMessageEl.textContent = `Could not get sunset data: ${error.message}. Please try again.`;
+                statusMessageEl.style.display = 'block';
+            }
+        }
+
+        // Start the countdown timer
+        function startCountdown() {
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+            }
+            
+            countdownInterval = setInterval(updateCountdown, 1000);
+            updateCountdown(); // Initial call
+            countdownEl.style.display = 'flex';
+        }
+
+        // Update the countdown display
+        function updateCountdown() {
+            const now = new Date();
+            updateCurrentTime();
+            
+            if (!sunsetTime) return;
+            
+            // Calculate time difference
+            const timeDiff = sunsetTime - now;
+            
+            if (timeDiff <= 0) {
+                // Sunset has passed
+                hoursEl.textContent = '00';
+                minutesEl.textContent = '00';
+                secondsEl.textContent = '00';
+                progressBarEl.style.width = '100%';
+                statusMessageEl.style.display = 'block';
+                statusMessageEl.className = 'status-message error';
+                statusMessageEl.textContent = 'Sunset has already occurred today.';
+                clearInterval(countdownInterval);
+                return;
+            }
+            
+            // Calculate hours, minutes, seconds
+            const totalSeconds = Math.floor(timeDiff / 1000);
+            const hours = Math.floor(totalSeconds / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+            
+            // Update display
+            hoursEl.textContent = hours.toString().padStart(2, '0');
+            minutesEl.textContent = minutes.toString().padStart(2, '0');
+            secondsEl.textContent = seconds.toString().padStart(2, '0');
+            
+            // Update progress bar (from sunrise to sunset)
+            const sunriseToSunset = sunsetTime - sunriseTime;
+            const sunriseToNow = now - sunriseTime;
+            const progressPercentage = Math.min(100, Math.max(0, (sunriseToNow / sunriseToSunset) * 100));
+            progressBarEl.style.width = `${progressPercentage}%`;
+            
+            // Update status message based on time of day
+            if (now < sunriseTime) {
+                statusMessageEl.style.display = 'block';
+                statusMessageEl.className = 'status-message loading';
+                statusMessageEl.textContent = 'The sun has not risen yet today.';
+            } else if (now >= sunriseTime && now < sunsetTime) {
+                statusMessageEl.style.display = 'none';
+            }
+        }
+
+        // Initialize the application
+        function init() {
+            updateCurrentTime();
+            setInterval(updateCurrentTime, 1000);
+            getSunsetData();
+            
+            // Refresh button event
+            refreshBtn.addEventListener('click', getSunsetData);
+        }
+
+        // Start the application when the page loads
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
