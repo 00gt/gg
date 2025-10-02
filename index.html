@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sunset Countdown Timer</title>
+    <title>Sunset & Sunrise Countdown Timer</title>
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1a2a6c">
     <style>
         * {
             margin: 0;
@@ -20,6 +23,11 @@
             justify-content: center;
             align-items: center;
             padding: 20px;
+            transition: background 1s ease;
+        }
+        
+        body.night-mode {
+            background: linear-gradient(135deg, #0f1a3d, #4a1c5e, #2c3e50);
         }
         
         .container {
@@ -123,6 +131,10 @@
             transition: width 1s ease;
         }
         
+        .progress-bar.night {
+            background: linear-gradient(to right, #0f1a3d, #4a1c5e, #3498db);
+        }
+        
         .status-message {
             margin: 20px 0;
             padding: 15px;
@@ -133,6 +145,11 @@
         .loading {
             background: rgba(255, 193, 7, 0.2);
             color: #ffc107;
+        }
+        
+        .info {
+            background: rgba(52, 152, 219, 0.2);
+            color: #3498db;
         }
         
         .error {
@@ -166,6 +183,15 @@
             color: rgba(255, 255, 255, 0.7);
         }
         
+        .mode-indicator {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            margin-top: 10px;
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
         @media (max-width: 600px) {
             .countdown {
                 flex-wrap: wrap;
@@ -183,7 +209,7 @@
 </head>
 <body>
     <div class="container">
-        <h1>Sunset Countdown Timer</h1>
+        <h1 id="title">Sunset Countdown Timer</h1>
         <div class="location" id="location">Detecting your location...</div>
         <div class="current-time" id="current-time"></div>
         
@@ -205,6 +231,8 @@
                 <div class="time-label">Seconds</div>
             </div>
         </div>
+        
+        <div id="mode-indicator" class="mode-indicator" style="display: none;"></div>
         
         <div class="progress-container">
             <div class="progress-bar" id="progress-bar"></div>
@@ -234,6 +262,8 @@
         let sunriseTime = null;
         let locationName = "Unknown";
         let countdownInterval = null;
+        let nextSunriseTime = null;
+        let isNightMode = false;
 
         // DOM elements
         const locationEl = document.getElementById('location');
@@ -248,6 +278,9 @@
         const sunriseTimeEl = document.getElementById('sunrise-time');
         const sunsetTimeEl = document.getElementById('sunset-time');
         const refreshBtn = document.getElementById('refresh-btn');
+        const titleEl = document.getElementById('title');
+        const modeIndicatorEl = document.getElementById('mode-indicator');
+        const bodyEl = document.body;
 
         // Update current time display
         function updateCurrentTime() {
@@ -275,6 +308,13 @@
             return date.toISOString().split('T')[0];
         }
 
+        // Get tomorrow's date
+        function getTomorrowDate() {
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            return tomorrow;
+        }
+
         // Get location and sunset data
         async function getSunsetData() {
             try {
@@ -292,7 +332,7 @@
                 
                 locationEl.textContent = `${locationName} (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`;
                 
-                // Get sunset/sunrise times
+                // Get today's sunset/sunrise times
                 const today = formatDateForAPI(new Date());
                 const apiUrl = `https://api.sunrise-sunset.org/json?lat=${latitude}&lng=${longitude}&date=${today}&formatted=0`;
                 
@@ -303,6 +343,17 @@
                     // Parse UTC times and convert to local time
                     sunriseTime = new Date(sunsetData.results.sunrise);
                     sunsetTime = new Date(sunsetData.results.sunset);
+                    
+                    // Get tomorrow's sunrise time for countdown after sunset
+                    const tomorrow = formatDateForAPI(getTomorrowDate());
+                    const tomorrowApiUrl = `https://api.sunrise-sunset.org/json?lat=${latitude}&lng=${longitude}&date=${tomorrow}&formatted=0`;
+                    
+                    const tomorrowResponse = await fetch(tomorrowApiUrl);
+                    const tomorrowData = await tomorrowResponse.json();
+                    
+                    if (tomorrowData.status === 'OK') {
+                        nextSunriseTime = new Date(tomorrowData.results.sunrise);
+                    }
                     
                     // Display sunrise and sunset times
                     sunriseTimeEl.textContent = formatTime(sunriseTime);
@@ -333,6 +384,7 @@
             countdownInterval = setInterval(updateCountdown, 1000);
             updateCountdown(); // Initial call
             countdownEl.style.display = 'flex';
+            modeIndicatorEl.style.display = 'inline-block';
         }
 
         // Update the countdown display
@@ -340,23 +392,59 @@
             const now = new Date();
             updateCurrentTime();
             
-            if (!sunsetTime) return;
+            if (!sunsetTime || !sunriseTime) return;
             
-            // Calculate time difference
-            const timeDiff = sunsetTime - now;
-            
-            if (timeDiff <= 0) {
-                // Sunset has passed
-                hoursEl.textContent = '00';
-                minutesEl.textContent = '00';
-                secondsEl.textContent = '00';
-                progressBarEl.style.width = '100%';
-                statusMessageEl.style.display = 'block';
-                statusMessageEl.className = 'status-message error';
-                statusMessageEl.textContent = 'Sunset has already occurred today.';
-                clearInterval(countdownInterval);
-                return;
+            // Check if it's before sunrise, between sunrise and sunset, or after sunset
+            if (now < sunriseTime) {
+                // Before sunrise - countdown to sunrise
+                isNightMode = true;
+                updateNightMode();
+                countdownToSunrise(now);
+            } else if (now >= sunriseTime && now < sunsetTime) {
+                // Between sunrise and sunset - countdown to sunset
+                isNightMode = false;
+                updateNightMode();
+                countdownToSunset(now);
+            } else {
+                // After sunset - countdown to next sunrise
+                isNightMode = true;
+                updateNightMode();
+                countdownToNextSunrise(now);
             }
+        }
+
+        // Countdown to sunrise (before sunrise)
+        function countdownToSunrise(now) {
+            const timeDiff = sunriseTime - now;
+            
+            // Calculate hours, minutes, seconds
+            const totalSeconds = Math.floor(timeDiff / 1000);
+            const hours = Math.floor(totalSeconds / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+            
+            // Update display
+            hoursEl.textContent = hours.toString().padStart(2, '0');
+            minutesEl.textContent = minutes.toString().padStart(2, '0');
+            secondsEl.textContent = seconds.toString().padStart(2, '0');
+            
+            // Update progress bar (from midnight to sunrise)
+            const midnight = new Date(now);
+            midnight.setHours(0, 0, 0, 0);
+            const midnightToSunrise = sunriseTime - midnight;
+            const midnightToNow = now - midnight;
+            const progressPercentage = Math.min(100, Math.max(0, (midnightToNow / midnightToSunrise) * 100));
+            progressBarEl.style.width = `${progressPercentage}%`;
+            
+            // Update status message
+            statusMessageEl.style.display = 'block';
+            statusMessageEl.className = 'status-message info';
+            statusMessageEl.textContent = 'Counting down to sunrise...';
+        }
+
+        // Countdown to sunset (daytime)
+        function countdownToSunset(now) {
+            const timeDiff = sunsetTime - now;
             
             // Calculate hours, minutes, seconds
             const totalSeconds = Math.floor(timeDiff / 1000);
@@ -375,13 +463,51 @@
             const progressPercentage = Math.min(100, Math.max(0, (sunriseToNow / sunriseToSunset) * 100));
             progressBarEl.style.width = `${progressPercentage}%`;
             
-            // Update status message based on time of day
-            if (now < sunriseTime) {
-                statusMessageEl.style.display = 'block';
-                statusMessageEl.className = 'status-message loading';
-                statusMessageEl.textContent = 'The sun has not risen yet today.';
-            } else if (now >= sunriseTime && now < sunsetTime) {
-                statusMessageEl.style.display = 'none';
+            // Update status message
+            statusMessageEl.style.display = 'none';
+        }
+
+        // Countdown to next sunrise (after sunset)
+        function countdownToNextSunrise(now) {
+            if (!nextSunriseTime) return;
+            
+            const timeDiff = nextSunriseTime - now;
+            
+            // Calculate hours, minutes, seconds
+            const totalSeconds = Math.floor(timeDiff / 1000);
+            const hours = Math.floor(totalSeconds / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+            
+            // Update display
+            hoursEl.textContent = hours.toString().padStart(2, '0');
+            minutesEl.textContent = minutes.toString().padStart(2, '0');
+            secondsEl.textContent = seconds.toString().padStart(2, '0');
+            
+            // Update progress bar (from sunset to next sunrise)
+            const sunsetToSunrise = nextSunriseTime - sunsetTime;
+            const sunsetToNow = now - sunsetTime;
+            const progressPercentage = Math.min(100, Math.max(0, (sunsetToNow / sunsetToSunrise) * 100));
+            progressBarEl.style.width = `${progressPercentage}%`;
+            
+            // Update status message
+            statusMessageEl.style.display = 'block';
+            statusMessageEl.className = 'status-message info';
+            statusMessageEl.textContent = 'Counting down to tomorrow\'s sunrise...';
+        }
+
+        // Update UI for day/night mode
+        function updateNightMode() {
+            if (isNightMode) {
+                bodyEl.classList.add('night-mode');
+                titleEl.textContent = 'Sunrise Countdown Timer';
+                progressBarEl.classList.add('night');
+                modeIndicatorEl.textContent = '🌙 Night Mode';
+            } else {
+                bodyEl.classList.remove('night-mode');
+                titleEl.textContent = 'Sunset Countdown Timer';
+                progressBarEl.classList.remove('night');
+                modeIndicatorEl.textContent = '☀️ Day Mode';
             }
         }
 
