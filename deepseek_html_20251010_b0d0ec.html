@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solar Tracker - Sunset & Sunrise Countdown</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/suncalc/1.8.0/suncalc.min.js"></script>
+</head>
+<body>
+    <div class="notification" id="notification"></div>
+    
+    <div class="modal" id="location-modal">
+        <div class="modal-content">
+            <h3 class="modal-title">Change Location</h3>
+            <input type="text" id="location-search" class="modal-input" placeholder="Search Location (e.g., New York)">
+            <button class="btn" id="search-location-btn">Search</button>
+            <input type="text" id="location-name" class="modal-input" placeholder="Location Name (optional)">
+            <input type="number" id="location-lat" class="modal-input" placeholder="Latitude (e.g., 40.7128)" step="any">
+            <input type="number" id="location-lng" class="modal-input" placeholder="Longitude (e.g., -74.0060)" step="any">
+            <div class="modal-buttons">
+                <button class="btn btn-secondary" id="modal-cancel">Cancel</button>
+                <button class="btn" id="modal-save">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="analog-clock">
+            <div class="hand hour-hand" id="hour-hand"></div>
+            <div class="hand minute-hand" id="minute-hand"></div>
+            <div class="hand second-hand" id="second-hand"></div>
+            <div class="center-dot"></div>
+        </div>
+        
+        <h1 id="title">Solar Tracker</h1>
+        <div class="location" id="location">Detecting your location...</div>
+        <div class="current-time" id="current-time"></div>
+        
+        <div class="status-message loading" id="status-message">
+            Getting solar data for your location...
+        </div>
+        
+        <div class="countdown" id="countdown" style="display: none;">
+            <div class="time-unit">
+                <div class="time-value" id="hours">00</div>
+                <div class="time-label">Hours</div>
+            </div>
+            <div class="time-unit">
+                <div class="time-value" id="minutes">00</div>
+                <div class="time-label">Minutes</div>
+            </div>
+            <div class="time-unit">
+                <div class="time-value" id="seconds">00</div>
+                <div class="time-label">Seconds</div>
+            </div>
+        </div>
+        
+        <div id="mode-indicator" class="mode-indicator" style="display: none;"></div>
+        
+        <div class="progress-container">
+            <div class="progress-bar" id="progress-bar"></div>
+        </div>
+        
+        <div class="sun-position" id="sun-position" style="display: none;">
+            <h3>Sun Position</h3>
+            <div class="sun-visual-container">
+                <div class="sun-visual">
+                    <div class="sun-arc"></div>
+                    <div class="sun-icon" id="sun-icon"></div>
+                </div>
+            </div>
+            <div class="sun-position-text" id="sun-position-text">Calculating...</div>
+        </div>
+        
+        <div class="additional-info" id="additional-info" style="display: none;">
+            <div class="info-card">
+                <div class="info-label">Day Length</div>
+                <div class="info-value" id="day-length">--:--</div>
+            </div>
+            <div class="info-card">
+                <div class="info-label">Solar Noon</div>
+                <div class="info-value" id="solar-noon">--:-- --</div>
+            </div>
+            <div class="info-card">
+                <div class="info-label">Civil Twilight</div>
+                <div class="info-value" id="civil-twilight">--:-- --</div>
+            </div>
+            <div class="info-card">
+                <div class="info-label">Nautical Twilight</div>
+                <div class="info-value" id="nautical-twilight">--:-- --</div>
+            </div>
+            <div class="info-card" id="golden-hour-card">
+                <div class="info-label">Golden Hour</div>
+                <div class="info-value small-text" id="golden-hour">--:-- --</div>
+            </div>
+        </div>
+        
+        <div class="sun-times" id="sun-times" style="display: none;">
+            <div class="sun-time">
+                <div class="sun-time-label">Sunrise</div>
+                <div class="sun-time-value" id="sunrise-time">--:-- --</div>
+            </div>
+            <div class="sun-time">
+                <div class="sun-time-label">Sunset</div>
+                <div class="sun-time-value" id="sunset-time">--:-- --</div>
+            </div>
+        </div>
+        
+        <div class="button-group">
+            <button class="btn" id="refresh-btn">Refresh Data</button>
+            <button class="btn btn-secondary" id="location-btn">Change Location</button>
+            <button class="btn btn-secondary" id="notify-btn">Sunset Alert</button>
+            <button class="btn btn-secondary" id="share-btn">Share</button>
+            <button class="btn btn-secondary" id="reset-btn">Reset App</button>
+        </div>
+        
+        <div class="tab-container">
+            <div class="tabs">
+                <button class="tab active" data-tab="today">Today</button>
+                <button class="tab" data-tab="tomorrow">Tomorrow</button>
+                <button class="tab" data-tab="moon">Moon</button>
+                <button class="tab" data-tab="history">History</button>
+                <button class="tab" data-tab="settings">Settings</button>
+            </div>
+            
+            <div class="tab-content active" id="today-tab">
+                <h3>Today's Solar Data</h3>
+                <div class="additional-info">
+                    <div class="info-card">
+                        <div class="info-label">Daylight Left</div>
+                        <div class="info-value" id="daylight-left">--:--</div>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-label">Sun Altitude</div>
+                        <div class="info-value" id="sun-altitude">--°</div>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-label">Sun Azimuth</div>
+                        <div class="info-value" id="sun-azimuth">--°</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="tab-content" id="tomorrow-tab">
+                <h3>Tomorrow's Forecast</h3>
+                <div class="sun-times">
+                    <div class="sun-time">
+                        <div class="sun-time-label">Sunrise</div>
+                        <div class="sun-time-value" id="tomorrow-sunrise">--:-- --</div>
+                    </div>
+                    <div class="sun-time">
+                        <div class="sun-time-label">Sunset</div>
+                        <div class="sun-time-value" id="tomorrow-sunset">--:-- --</div>
+                    </div>
+                </div>
+                <div class="additional-info">
+                    <div class="info-card">
+                        <div class="info-label">Day Length</div>
+                        <div class="info-value" id="tomorrow-day-length">--:--</div>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-label">Change from Today</div>
+                        <div class="info-value" id="day-change">--:--</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="tab-content" id="moon-tab">
+                <h3>Moon Data</h3>
+                <div class="sun-times">
+                    <div class="sun-time">
+                        <div class="sun-time-label">Moonrise</div>
+                        <div class="sun-time-value" id="moonrise-time">--:-- --</div>
+                    </div>
+                    <div class="sun-time">
+                        <div class="sun-time-label">Moonset</div>
+                        <div class="sun-time-value" id="moonset-time">--:-- --</div>
+                    </div>
+                </div>
+                <div class="additional-info">
+                    <div class="info-card">
+                        <div class="info-label">Moon Phase</div>
+                        <div class="info-value" id="moon-phase">Unknown</div>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-label">Illumination</div>
+                        <div class="info-value" id="moon-illumination">0%</div>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-label">Moon Altitude</div>
+                        <div class="info-value" id="moon-altitude">--°</div>
+                    </div>
+                    <div class="info-card">
+                        <div class="info-label">Moon Azimuth</div>
+                        <div class="info-value" id="moon-azimuth">--°</div>
+                    </div>
+                </div>
+                <div class="sun-position" id="moon-position">
+                    <h3>Moon Position</h3>
+                    <div class="sun-visual-container">
+                        <div class="sun-visual">
+                            <div class="sun-arc"></div>
+                            <div class="moon-icon" id="moon-icon"></div>
+                        </div>
+                    </div>
+                    <div class="sun-position-text" id="moon-position-text">Calculating...</div>
+                </div>
+            </div>
+            
+            <div class="tab-content" id="history-tab">
+                <h3>Recent Locations</h3>
+                <div id="history-list"></div>
+            </div>
+            
+            <div class="tab-content" id="settings-tab">
+                <h3>Settings</h3>
+                <div class="settings-group">
+                    <label class="settings-label">Theme</label>
+                    <select class="settings-input" id="theme-selector">
+                        <option value="auto">Auto (Day/Night)</option>
+                        <option value="day">Day Mode</option>
+                        <option value="night">Night Mode</option>
+                        <option value="moon">Moon Mode</option>
+                    </select>
+                </div>
+                <div class="settings-group">
+                    <label class="settings-label">Time Format</label>
+                    <select class="settings-input" id="time-format">
+                        <option value="12">12-hour</option>
+                        <option value="24">24-hour</option>
+                    </select>
+                </div>
+                <div class="settings-group">
+                    <label class="settings-label">
+                        <input type="checkbox" id="notifications"> Enable Sunset Alerts
+                    </label>
+                </div>
+                <button class="btn" id="save-settings">Save Settings</button>
+            </div>
+        </div>
+        
+        <div class="footer">
+            Solar data calculated with SunCalc.js | 𒁂 𝑄𝑐𝑜𝑑𝑒 𒁂| Times are in your local timezone
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
